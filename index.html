@@ -1,0 +1,2159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080c10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="回膛">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<title>回膛</title>
+<style>
+  :root {
+    --bg: #070b0f;
+    --panel: #111820;
+    --panel-2: #0c1319;
+    --text: #edf1f4;
+    --muted: #8d9ba6;
+    --muted-2: #5d6b75;
+    --amber: #e6b45c;
+    --amber-hi: #ffd68e;
+    --enemy: #dd6a5d;
+    --enemy-hi: #ff9a86;
+    --danger: #e05555;
+    --good: #7fbd90;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-2: rgba(255, 255, 255, 0.13);
+    --mono: ui-monospace, "SFMono-Regular", "Roboto Mono", "Cascadia Mono", Menlo, monospace;
+    --sans: system-ui, -apple-system, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  body {
+    font-family: var(--sans);
+    color: var(--text);
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+    position: fixed;
+    inset: 0;
+  }
+
+  button { font-family: inherit; }
+
+  #app {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    background:
+      radial-gradient(120% 80% at 50% 0%, #111a21 0%, #0a1015 48%, #070b0f 100%);
+  }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 12px 16px 6px;
+  }
+  .hud .stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .hud .label {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--muted-2);
+    line-height: 1;
+  }
+  .hud .value {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .hud .score .value { color: var(--amber-hi); }
+  .hud .ammo .value { min-width: 40px; color: var(--text); font-size: 15px; }
+  .hud .lives .value { display: flex; align-items: center; gap: 4px; height: 21px; }
+  .hud .lives i {
+    display: block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--enemy);
+    box-shadow: 0 0 8px rgba(221, 106, 93, 0.45);
+  }
+  .hud .lives i.off { background: transparent; box-shadow: none; border: 1px solid #3c4852; }
+  .hud .pause-btn {
+    margin-left: auto;
+    width: 54px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--line-2);
+    background: rgba(17, 24, 32, 0.8);
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .hud .pause-btn:active { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+  /* ---------- 换图进度 ---------- */
+  .map-meter {
+    flex: none;
+    padding: 0 16px;
+    margin: 0 0 2px;
+  }
+  .map-meter .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--muted-2);
+  }
+  .map-meter .row b { color: var(--muted); font-weight: 500; }
+  .map-meter .track {
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+  .map-meter .track i {
+    display: block;
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #9d7a3a, var(--amber));
+    transition: width 0.25s linear;
+  }
+
+  /* ---------- Arena ---------- */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 12px 2px;
+  }
+  canvas {
+    display: block;
+    border-radius: 18px;
+    background: #0d1419;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    touch-action: none;
+  }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    flex: none;
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    height: clamp(118px, 23vh, 172px);
+    margin: 2px 12px 10px;
+  }
+  .control-zone {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background:
+      linear-gradient(180deg, rgba(20, 28, 35, 0.72), rgba(10, 16, 21, 0.92));
+    touch-action: none;
+    overflow: hidden;
+  }
+  .control-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(160, 176, 188, 0.42);
+    font-size: 12px;
+    letter-spacing: 0.28em;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .control-zone.active .control-hint { opacity: 0; }
+  .stick-base {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    margin: -48px 0 0 -48px;
+    border-radius: 50%;
+    border: 1px solid rgba(230, 180, 92, 0.3);
+    background: radial-gradient(circle, rgba(230, 180, 92, 0.12), rgba(230, 180, 92, 0.02) 68%);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+    pointer-events: none;
+  }
+  .control-zone.active .stick-base { opacity: 1; }
+  .stick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 20px rgba(230, 180, 92, 0.32);
+    will-change: transform;
+  }
+  .fire-btn {
+    flex: none;
+    align-self: center;
+    width: clamp(78px, 23vw, 96px);
+    height: clamp(78px, 23vw, 96px);
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(230, 180, 92, 0.35);
+    background: radial-gradient(circle, rgba(230, 180, 92, 0.12), rgba(10, 16, 21, 0.94) 72%);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.12s ease, color 0.12s ease, box-shadow 0.15s ease, transform 0.08s ease;
+  }
+  .fire-btn.ready {
+    background: var(--amber);
+    border-color: var(--amber-hi);
+    color: #1b1407;
+    box-shadow: 0 0 30px rgba(230, 180, 92, 0.38);
+  }
+  .fire-btn.ready:active { transform: scale(0.96); background: var(--amber-hi); }
+  .fire-btn.auto {
+    border-style: dashed;
+    border-color: var(--line-2);
+    background: transparent;
+    color: var(--muted-2);
+    box-shadow: none;
+  }
+
+  /* ---------- Banner ---------- */
+  .banner {
+    position: absolute;
+    left: 50%;
+    top: 96px;
+    z-index: 12;
+    transform: translate(-50%, -6px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(9, 14, 18, 0.9);
+    color: var(--text);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .banner.show { opacity: 1; transform: translate(-50%, 0); }
+  .banner[data-tone="good"] { color: var(--amber-hi); border-color: rgba(230, 180, 92, 0.28); }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 28px 22px calc(28px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(80% 60% at 50% 25%, rgba(18, 27, 34, 0.82) 0%, rgba(5, 8, 11, 0.95) 70%);
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    margin: auto;
+    width: 100%;
+    max-width: 336px;
+    text-align: center;
+  }
+  .panel.sheet {
+    max-width: 320px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(20, 28, 36, 0.94), rgba(12, 18, 24, 0.97));
+    padding: 26px 20px 22px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+  }
+  .menu-panel { display: flex; flex-direction: column; }
+  .menu-left { display: contents; }
+  .menu-panel .eyebrow { order: 1; }
+  .menu-panel .title { order: 2; }
+  .menu-panel .tagline { order: 3; }
+  .menu-panel .rules { order: 4; }
+  .menu-panel #startBtn { order: 5; }
+  .menu-panel .best-line { order: 6; }
+  .menu-panel .fineprint { order: 7; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.24em;
+    color: var(--muted-2);
+    text-transform: uppercase;
+  }
+  .title {
+    margin: 12px 0 0;
+    font-size: clamp(52px, 16vw, 68px);
+    line-height: 1;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    color: var(--text);
+  }
+  .title::after {
+    content: "";
+    display: block;
+    width: 34px;
+    height: 3px;
+    margin: 18px auto 0;
+    border-radius: 2px;
+    background: var(--amber);
+    box-shadow: 0 0 18px rgba(230, 180, 92, 0.35);
+  }
+  .tagline {
+    margin: 16px 0 24px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .panel h2 {
+    margin: 8px 0 6px;
+    font-size: 24px;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+  }
+  .panel .sub {
+    margin: 0 0 20px;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .rules {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 24px;
+    display: grid;
+    gap: 9px;
+    text-align: left;
+  }
+  .rules li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: rgba(16, 23, 29, 0.68);
+  }
+  .rules .n {
+    flex: none;
+    padding-top: 2px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--amber);
+  }
+  .rules b { display: block; font-size: 13px; font-weight: 650; margin-bottom: 2px; }
+  .rules small { display: block; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 18px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    background: var(--amber);
+    color: #1b1407;
+    box-shadow: 0 8px 24px rgba(230, 180, 92, 0.18);
+  }
+  .btn.primary:active { background: #f0c370; }
+  .btn.ghost {
+    background: transparent;
+    border-color: var(--line-2);
+    color: var(--text);
+  }
+  .btn.ghost:active { background: rgba(255, 255, 255, 0.06); }
+  .btn + .btn { margin-top: 10px; }
+  .btn[disabled] { opacity: 0.4; }
+
+  .best-line {
+    margin: 18px 0 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .best-line b { color: var(--text); font-weight: 600; }
+  .fineprint {
+    margin: 12px 0 0;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--muted-2);
+    letter-spacing: 0.03em;
+  }
+
+  .result {
+    margin: 18px 0 4px;
+    padding: 16px 0 14px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .result span {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--muted-2);
+  }
+  .result b {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--mono);
+    font-size: 42px;
+    line-height: 1.1;
+    color: var(--amber-hi);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .new-record {
+    display: none;
+    margin: 10px 0 0;
+    font-size: 11.5px;
+    letter-spacing: 0.18em;
+    color: var(--good);
+  }
+  .new-record.show { display: block; }
+  .result-sub {
+    margin: 10px 0 22px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+  .result-sub b { color: var(--text); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  @media (max-height: 620px) {
+    .title { font-size: 46px; margin-top: 6px; }
+    .title::after { margin-top: 12px; }
+    .tagline { margin: 10px 0 14px; }
+    .rules { gap: 7px; margin-bottom: 16px; }
+    .rules li { padding: 8px 10px; }
+    .rules small { font-size: 11px; }
+    .hud { padding-top: 8px; }
+    .hud .value { font-size: 16px; }
+    .control-zone { height: 30vh; min-height: 112px; }
+  }
+
+  /* ---------- 横屏布局：左摇杆、右开火、中间战场 ---------- */
+  @media (orientation: landscape) {
+    #app {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    .hud {
+      gap: 16px;
+      padding: 8px 16px 2px;
+    }
+    .hud .value { font-size: 17px; }
+    .map-meter {
+      padding: 0 16px;
+      margin-bottom: 2px;
+    }
+    .stage { padding: 2px 12px 2px; }
+    .controls {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      display: block;
+      height: auto;
+      margin: 0;
+      pointer-events: none;
+    }
+    .control-zone {
+      position: absolute;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: 14px;
+      width: clamp(140px, 22vw, 188px);
+      height: clamp(104px, 32vh, 170px);
+      min-height: 0;
+      pointer-events: auto;
+    }
+    .fire-btn {
+      position: absolute;
+      right: max(24px, env(safe-area-inset-right));
+      bottom: 24px;
+      width: clamp(84px, 16vw, 108px);
+      height: clamp(84px, 16vw, 108px);
+      pointer-events: auto;
+    }
+    .banner { top: 68px; }
+    .control-hint { font-size: 11px; letter-spacing: 0.14em; }
+  }
+
+  @media (orientation: landscape) and (max-height: 560px) {
+    .overlay { padding: 12px 20px; }
+    #menuOverlay .menu-panel {
+      max-width: 700px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      grid-template-rows: auto auto auto auto auto auto;
+      grid-template-areas:
+        "eyebrow rules"
+        "title rules"
+        "tagline rules"
+        "start rules"
+        "best rules"
+        "fine rules";
+      column-gap: 28px;
+      align-items: center;
+      text-align: left;
+    }
+    #menuOverlay .menu-left { display: contents; }
+    #menuOverlay .eyebrow { grid-area: eyebrow; }
+    #menuOverlay .title {
+      grid-area: title;
+      justify-self: start;
+      margin: 2px 0 0;
+      font-size: clamp(42px, 13vh, 58px);
+      letter-spacing: 0.12em;
+      text-indent: 0;
+    }
+    #menuOverlay .title::after { margin: 10px 0 0; }
+    #menuOverlay .tagline { grid-area: tagline; margin: 8px 0 12px; font-size: 12.5px; }
+    #menuOverlay .rules { grid-area: rules; margin: 0; align-self: center; }
+    #menuOverlay .rules li { padding: 8px 10px; }
+    #menuOverlay .rules small { font-size: 11px; line-height: 1.45; }
+    #menuOverlay #startBtn { grid-area: start; justify-self: start; width: min(240px, 100%); min-height: 46px; }
+    #menuOverlay .best-line { grid-area: best; margin: 10px 0 0; text-align: left; }
+    #menuOverlay .fineprint { grid-area: fine; margin: 4px 0 0; text-align: left; }
+
+    .panel.sheet { max-width: 430px; padding: 14px 18px 12px; }
+    .panel.sheet h2 { margin: 4px 0 2px; font-size: 20px; }
+    .panel.sheet .sub { margin-bottom: 10px; font-size: 12px; }
+    .panel.sheet .btn { min-height: 44px; }
+    .panel.sheet .btn + .btn { margin-top: 8px; }
+    .result { margin: 10px 0 2px; padding: 10px 0 8px; }
+    .result b { margin-top: 4px; font-size: 34px; }
+    .result-sub { margin: 6px 0 12px; }
+    .new-record { margin-top: 4px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="stat score"><span class="label">分数</span><span class="value" id="score">0</span></div>
+    <div class="stat lives"><span class="label">命</span><span class="value" id="lives"></span></div>
+    <div class="stat wave"><span class="label">波次</span><span class="value" id="wave">1</span></div>
+    <div class="stat ammo"><span class="label">跳弹</span><span class="value" id="ammo">—</span></div>
+    <button class="pause-btn" id="pauseBtn" type="button" aria-label="暂停">暂停</button>
+  </header>
+
+  <div class="map-meter" aria-hidden="true">
+    <div class="row"><span id="mapName">回廊</span><b id="mapNext">距换图 2000</b></div>
+    <div class="track"><i id="mapFill"></i></div>
+  </div>
+
+  <main class="stage" id="stage">
+    <canvas id="game" aria-label="回膛游戏画面"></canvas>
+  </main>
+
+  <section class="controls" id="controls" aria-label="操作区">
+    <div class="control-zone" id="controlZone" aria-label="移动控制区">
+      <div class="control-hint" id="controlHint">按住拖动移动</div>
+      <div class="stick-base" id="stickBase"><div class="stick-knob" id="stickKnob"></div></div>
+    </div>
+    <button class="fire-btn" id="fireBtn" type="button" aria-label="开火">开火</button>
+  </section>
+
+  <div class="banner" id="banner" role="status" aria-live="polite"></div>
+
+  <!-- 菜单 -->
+  <div class="overlay" id="menuOverlay">
+    <div class="panel menu-panel">
+      <div class="menu-left">
+        <div class="eyebrow">夜班街机 · 单屏</div>
+        <h1 class="title">回膛</h1>
+        <p class="tagline">接住自己打出去的跳弹，再开一枪</p>
+        <button class="btn primary" id="startBtn" type="button">开始</button>
+        <p class="best-line">最高分 <b id="menuBest">0</b></p>
+        <p class="fineprint">每 2000 分更换场地 · 暂停里可切自动开火</p>
+      </div>
+      <ol class="rules">
+        <li><span class="n">01</span><div><b>自由操控</b><small>拖动摇杆，坦克 360° 移动；炮口跟着指向。</small></div></li>
+        <li><span class="n">02</span><div><b>子弹会弹</b><small>撞墙反弹、穿透敌人；至少反弹一次后才能接住。</small></div></li>
+        <li><span class="n">03</span><div><b>接住再打</b><small>子弹回到坦克后，点右下角「开火」再打一发。</small></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- 暂停 -->
+  <div class="overlay" id="pauseOverlay">
+    <div class="panel sheet">
+      <div class="eyebrow">暂停</div>
+      <h2>机器停了一拍</h2>
+      <p class="sub">子弹和敌人都在等你。</p>
+      <button class="btn primary" id="resumeBtn" type="button">继续</button>
+      <button class="btn ghost" id="autoBtn" type="button">自动开火：关</button>
+      <button class="btn ghost" id="restartPauseBtn" type="button">重新开始</button>
+      <button class="btn ghost" id="menuPauseBtn" type="button">回到标题</button>
+    </div>
+  </div>
+
+  <!-- 结算 -->
+  <div class="overlay" id="overOverlay">
+    <div class="panel sheet">
+      <div class="eyebrow">本班结束</div>
+      <h2>夜班结束</h2>
+      <div class="result">
+        <span>本局分数</span>
+        <b id="overScore">0</b>
+      </div>
+      <p class="new-record" id="overNew">新纪录</p>
+      <p class="result-sub">最高分 <b id="overBest">0</b> · <span id="overWave">到达第 1 波</span></p>
+      <button class="btn primary" id="againBtn" type="button">再来一局</button>
+      <button class="btn ghost" id="menuOverBtn" type="button">回到标题</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 基础工具 ----------
+  const $ = (id) => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  // ---------- DOM ----------
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const stage = $('stage');
+  const scoreEl = $('score');
+  const livesEl = $('lives');
+  const waveEl = $('wave');
+  const ammoEl = $('ammo');
+  const bannerEl = $('banner');
+  const menuOverlay = $('menuOverlay');
+  const pauseOverlay = $('pauseOverlay');
+  const overOverlay = $('overOverlay');
+  const menuBestEl = $('menuBest');
+  const overScoreEl = $('overScore');
+  const overBestEl = $('overBest');
+  const overWaveEl = $('overWave');
+  const overNewEl = $('overNew');
+  const mapNameEl = $('mapName');
+  const mapNextEl = $('mapNext');
+  const mapFillEl = $('mapFill');
+  const controlZone = $('controlZone');
+  const stickBase = $('stickBase');
+  const stickKnob = $('stickKnob');
+  const fireBtnEl = $('fireBtn');
+
+  // ---------- 常量 ----------
+  const GRID = 15;
+  const TANK_RADIUS = 0.36;
+  const BULLET_R = 0.13;
+  const CATCH_RADIUS = 0.66;
+  const HIT_RADIUS = 0.56;
+  const ENEMY_HIT_RADIUS = 0.54;
+  const TANK_GAP = 0.75;
+  const PLAYER_SPEED = 3.2;
+  const OWN_BULLET_SPEED = 6.4;
+  const ENEMY_BULLET_SPEED = 4.2;
+  const MAX_BOUNCES = 10;
+  const MAX_ALIVE = 6;
+  const MAP_THRESHOLD = 2000;
+  const BEST_KEY = 'huitang.best.v1';
+  const AUTO_KEY = 'huitang.auto.v1';
+
+  const DIR = {
+    up: { x: 0, y: -1, a: 0 },
+    right: { x: 1, y: 0, a: Math.PI / 2 },
+    down: { x: 0, y: 1, a: Math.PI },
+    left: { x: -1, y: 0, a: -Math.PI / 2 }
+  };
+  const DIR_LIST = ['up', 'right', 'down', 'left'];
+
+  const ENEMY_CFG = {
+    normal: { speed: 1.9, fireMin: 2.3, fireMax: 2.9, aimRate: 2.3, score: 100, color: '#dd6a5d' },
+    fast: { speed: 2.7, fireMin: 1.65, fireMax: 2.1, aimRate: 3.1, score: 150, color: '#e58d67' }
+  };
+
+  // 15x15 场地里的钢块。坐标是格子左上角对应的整数。
+  const MAPS = [
+    {
+      name: '回廊',
+      blocks: [
+        '4,4', '5,4', '9,4', '10,4',
+        '6,7', '8,7',
+        '4,10', '5,10', '9,10', '10,10'
+      ]
+    },
+    {
+      name: '铁柱',
+      blocks: [
+        '4,5', '4,6', '4,7', '4,8',
+        '10,5', '10,6', '10,7', '10,8',
+        '7,4', '7,10'
+      ]
+    },
+    {
+      name: '斜阵',
+      blocks: [
+        '4,4', '10,4',
+        '5,5', '9,5',
+        '6,6', '8,6',
+        '4,10', '10,10',
+        '5,9', '9,9',
+        '6,8', '8,8'
+      ]
+    },
+    {
+      name: '环岛',
+      blocks: [
+        '7,6', '6,7', '7,7', '8,7', '7,8',
+        '3,4', '11,4', '3,10', '11,10'
+      ]
+    },
+    {
+      name: '疏林',
+      blocks: [
+        '4,4', '10,4',
+        '6,7', '7,7', '8,7',
+        '4,10', '10,10'
+      ]
+    }
+  ];
+  const BLOCKS = new Set(MAPS[0].blocks);
+  const SPAWNS = [[3.5, 2.5], [11.5, 2.5], [7.5, 2.5]];
+  const PLAYER_SPAWN = { x: 7.5, y: 12.5 };
+
+  const PALETTE = {
+    floor0: '#111a20',
+    floor1: '#0d1419',
+    wallBorder: '#232e37',
+    wallBlock: '#2c3741',
+    player: '#e6b45c',
+    playerHi: '#ffd68e',
+    enemy: '#dd6a5d',
+    enemyHi: '#ff9a86',
+    text: '#edf1f4'
+  };
+
+  // ---------- 状态 ----------
+  function loadBest() {
+    let best = 0;
+    try {
+      if (window.HuiTang && typeof window.HuiTang.getBest === 'function') {
+        const nativeBest = window.HuiTang.getBest() | 0;
+        if (nativeBest > best) best = nativeBest;
+      }
+    } catch (e) { /* 忽略 */ }
+    try {
+      const n = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+      if (Number.isFinite(n) && n > best) best = n;
+    } catch (e) { /* 忽略 */ }
+    return best > 0 ? best : 0;
+  }
+  function writeBest() {
+    try {
+      if (window.HuiTang && typeof window.HuiTang.setBest === 'function') {
+        window.HuiTang.setBest(state.best | 0);
+      }
+    } catch (e) { /* 忽略 */ }
+    try { localStorage.setItem(BEST_KEY, String(state.best)); } catch (e) { /* 忽略 */ }
+  }
+  function loadAutoFire() {
+    try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; }
+  }
+  function saveAutoFire() {
+    try { localStorage.setItem(AUTO_KEY, state.autoFire ? '1' : '0'); } catch (e) { /* 忽略 */ }
+  }
+
+  const state = {
+    mode: 'menu',
+    score: 0,
+    best: loadBest(),
+    autoFire: loadAutoFire(),
+    bestAtStart: 0,
+    lives: 3,
+    wave: 1,
+    newRecord: false,
+    time: 0,
+    reload: 0,
+    chain: 0,
+    interWave: 0,
+    spawnTimer: 0,
+    spawnQueue: [],
+    deathTimer: 0,
+    nextId: 1,
+    mapTier: 0,
+    mapIndex: 0,
+    mapFlash: 0,
+    shake: 0,
+    flash: 0,
+    scale: 1,
+    player: { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0, dead: false },
+    enemies: [],
+    ownBullet: null,
+    enemyBullets: [],
+    particles: [],
+    rings: [],
+    popups: [],
+    pointerVec: null,
+    keyVec: null
+  };
+
+  let bestSaveTimer = 0;
+  function flushBest() {
+    if (bestSaveTimer) {
+      clearTimeout(bestSaveTimer);
+      bestSaveTimer = 0;
+    }
+    writeBest();
+  }
+  function addScore(n) {
+    state.score += n;
+    if (state.score > state.best) {
+      state.best = state.score;
+      if (!bestSaveTimer) {
+        bestSaveTimer = setTimeout(() => {
+          bestSaveTimer = 0;
+          writeBest();
+        }, 350);
+      }
+    }
+  }
+
+  // ---------- 地形判定 ----------
+  function isWallTile(cx, cy) {
+    if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) return true;
+    if (cx === 0 || cy === 0 || cx === GRID - 1 || cy === GRID - 1) return true;
+    return BLOCKS.has(cx + ',' + cy);
+  }
+  function blockedBox(x, y, half) {
+    const x0 = Math.floor(x - half + 0.0001);
+    const x1 = Math.floor(x + half - 0.0001);
+    const y0 = Math.floor(y - half + 0.0001);
+    const y1 = Math.floor(y + half - 0.0001);
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        if (isWallTile(cx, cy)) return true;
+      }
+    }
+    return false;
+  }
+  function circleTouchesTile(x, y, r, cx, cy) {
+    const qx = clamp(x, cx, cx + 1);
+    const qy = clamp(y, cy, cy + 1);
+    const dx = x - qx;
+    const dy = y - qy;
+    return dx * dx + dy * dy < r * r - 0.0001;
+  }
+  function circleBlocked(x, y, r) {
+    const x0 = Math.floor(x - r);
+    const x1 = Math.floor(x + r);
+    const y0 = Math.floor(y - r);
+    const y1 = Math.floor(y + r);
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        if (!isWallTile(cx, cy)) continue;
+        if (circleTouchesTile(x, y, r, cx, cy)) return true;
+      }
+    }
+    return false;
+  }
+  function tankBlocked(t, nx, ny) {
+    if (circleBlocked(nx, ny, TANK_RADIUS)) return true;
+    if (t !== state.player) {
+      if (Math.hypot(nx - state.player.x, ny - state.player.y) < TANK_GAP) return true;
+    }
+    for (const o of state.enemies) {
+      if (o === t || o.dead) continue;
+      if (Math.hypot(nx - o.x, ny - o.y) < TANK_GAP) return true;
+    }
+    return false;
+  }
+  function moveTank(t, dx, dy) {
+    let moved = false;
+    if (dx !== 0) {
+      const nx = t.x + dx;
+      if (!tankBlocked(t, nx, t.y)) {
+        t.x = nx;
+        moved = true;
+      }
+    }
+    if (dy !== 0) {
+      const ny = t.y + dy;
+      if (!tankBlocked(t, t.x, ny)) {
+        t.y = ny;
+        moved = true;
+      }
+    }
+    return moved;
+  }
+
+  // ---------- 场地 ----------
+  function loadMap(index, transition) {
+    const def = MAPS[index];
+    BLOCKS.clear();
+    const tanks = [state.player];
+    for (const e of state.enemies) {
+      if (!e.dead) tanks.push(e);
+    }
+    for (const key of def.blocks) {
+      const parts = key.split(',');
+      const cx = Number(parts[0]);
+      const cy = Number(parts[1]);
+      let occupied = false;
+      for (const t of tanks) {
+        if (circleTouchesTile(t.x, t.y, TANK_RADIUS + 0.06, cx, cy)) {
+          occupied = true;
+          break;
+        }
+      }
+      if (!occupied) BLOCKS.add(key);
+    }
+    state.mapIndex = index;
+    if (!transition) return;
+
+    state.ownBullet = null;
+    state.chain = 0;
+    state.reload = Math.max(state.reload, 0.8);
+    state.enemyBullets = [];
+    state.player.invuln = Math.max(state.player.invuln, 1.3);
+    for (const e of state.enemies) {
+      if (e.fireTimer < 1.1) e.fireTimer = 1.1;
+    }
+
+    // 如果玩家被新地形完全围住，就送回出生点
+    const moves = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]];
+    let free = false;
+    for (const [mx, my] of moves) {
+      if (!circleBlocked(state.player.x + mx * 0.32, state.player.y + my * 0.32, TANK_RADIUS)) {
+        free = true;
+        break;
+      }
+    }
+    if (!free) {
+      const enemyNear = state.enemies.some((e) => !e.dead && Math.hypot(e.x - PLAYER_SPAWN.x, e.y - PLAYER_SPAWN.y) < 0.9);
+      if (!enemyNear && !circleBlocked(PLAYER_SPAWN.x, PLAYER_SPAWN.y, TANK_RADIUS)) {
+        state.player.x = PLAYER_SPAWN.x;
+        state.player.y = PLAYER_SPAWN.y;
+        state.player.invuln = 1.7;
+      }
+    }
+
+    state.mapFlash = 1;
+    addRing(state.player.x, state.player.y, 0.3, 1.15, 0.45, PALETTE.player);
+    showBanner((state.mapTier * MAP_THRESHOLD) + ' 分 · 场地更换：' + def.name);
+    updateHud();
+  }
+
+  function maybeChangeMap() {
+    const tier = Math.floor(state.score / MAP_THRESHOLD);
+    if (tier <= state.mapTier) return;
+    state.mapTier = tier;
+    loadMap(tier % MAPS.length, true);
+  }
+
+  // ---------- 波次 ----------
+  function makeQueue(wave) {
+    const normals = Math.min(2 + Math.floor(wave / 2), 7);
+    const fasts = Math.min(Math.floor(wave / 2), 4);
+    const q = [];
+    const n = Math.max(normals, fasts);
+    for (let i = 0; i < n; i++) {
+      if (i < normals) q.push('normal');
+      if (i < fasts) q.push('fast');
+    }
+    return q;
+  }
+
+  function spawnEnemy(kind) {
+    const spots = SPAWNS.filter(([x, y]) => {
+      if (Math.hypot(x - state.player.x, y - state.player.y) < 1.2) return false;
+      return !state.enemies.some((e) => Math.hypot(e.x - x, e.y - y) < 1.2);
+    });
+    if (!spots.length) return false;
+    const [x, y] = spots[Math.floor(Math.random() * spots.length)];
+    const cfg = ENEMY_CFG[kind];
+    const aim = Math.atan2(state.player.y - y, state.player.x - x);
+    state.enemies.push({
+      id: state.nextId++,
+      kind,
+      x,
+      y,
+      dir: 'down',
+      aim,
+      speed: cfg.speed,
+      fireTimer: rand(cfg.fireMin, cfg.fireMax),
+      turnTimer: rand(0.35, 0.8),
+      shield: 0.7,
+      dead: false
+    });
+    addRing(x, y, 0.2, 0.9, 0.35, 'rgba(255,154,134,0.65)');
+    return true;
+  }
+
+  function updateWaves(dt) {
+    if (state.interWave > 0) {
+      state.interWave -= dt;
+      if (state.interWave <= 0) {
+        state.interWave = 0;
+        state.spawnQueue = makeQueue(state.wave);
+        state.spawnTimer = 0.55;
+        showBanner('第 ' + state.wave + ' 波');
+      }
+      return;
+    }
+    if (state.spawnQueue.length && state.enemies.length < MAX_ALIVE) {
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        const ok = spawnEnemy(state.spawnQueue[0]);
+        if (ok) {
+          state.spawnQueue.shift();
+          state.spawnTimer = 1.15;
+        } else {
+          state.spawnTimer = 0.3;
+        }
+      }
+    }
+  }
+
+  function checkWaveClear() {
+    if (state.interWave > 0 || state.spawnQueue.length > 0 || state.enemies.length > 0) return;
+    const cleared = state.wave;
+    const bonus = 100 * cleared;
+    addScore(bonus);
+    state.enemyBullets = [];
+    state.wave += 1;
+    state.interWave = 1.6;
+    state.spawnTimer = 0;
+    showBanner('第 ' + cleared + ' 波清空  +' + bonus, 'good');
+    updateHud();
+  }
+
+  // ---------- 子弹 ----------
+  function fireOwnBullet() {
+    const ax = Math.cos(state.player.aim);
+    const ay = Math.sin(state.player.aim);
+    state.ownBullet = {
+      x: state.player.x,
+      y: state.player.y,
+      vx: ax * OWN_BULLET_SPEED,
+      vy: ay * OWN_BULLET_SPEED,
+      bounces: 0,
+      age: 0,
+      trail: [{ x: state.player.x, y: state.player.y }],
+      hits: new Set()
+    };
+    state.chain = 0;
+    state.reload = 0;
+    addSparks(state.player.x + ax * 0.45, state.player.y + ay * 0.45, PALETTE.playerHi, 3, 1.2);
+  }
+
+  function requestFire() {
+    if (state.mode !== 'playing' || state.autoFire) return;
+    if (state.ownBullet || state.reload > 0) return;
+    fireOwnBullet();
+    updateHud();
+  }
+
+  function updateOwnBullet(dt) {
+    if (!state.ownBullet) {
+      if (state.reload > 0) {
+        state.reload -= dt;
+        if (state.reload < 0) state.reload = 0;
+      }
+      if (state.reload <= 0 && state.autoFire) fireOwnBullet();
+      return;
+    }
+
+    const b = state.ownBullet;
+    b.age += dt;
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 12) b.trail.shift();
+
+    let bounced = false;
+
+    const nx = b.x + b.vx * dt;
+    if (blockedBox(nx, b.y, BULLET_R)) {
+      b.vx = -b.vx;
+      bounced = true;
+      addSparks(b.x + (b.vx > 0 ? -0.12 : 0.12), b.y, PALETTE.playerHi, 4, 1.5);
+    } else {
+      b.x = nx;
+    }
+
+    const ny = b.y + b.vy * dt;
+    if (blockedBox(b.x, ny, BULLET_R)) {
+      b.vy = -b.vy;
+      bounced = true;
+      addSparks(b.x, b.y + (b.vy > 0 ? -0.12 : 0.12), PALETTE.playerHi, 4, 1.5);
+    } else {
+      b.y = ny;
+    }
+
+    if (bounced) {
+      b.bounces += 1;
+      state.shake = Math.max(state.shake, 0.035);
+      if (b.bounces >= MAX_BOUNCES) {
+        state.ownBullet = null;
+        state.reload = 1.4;
+        state.chain = 0;
+        addRing(b.x, b.y, 0.2, 0.75, 0.3, PALETTE.player);
+        addSparks(b.x, b.y, PALETTE.player, 8, 2.0);
+        return;
+      }
+    }
+
+    // 穿透敌人：每个敌人每次发射只中一次
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      if (e.shield > 0.15) continue;
+      if (b.hits.has(e.id)) continue;
+      if (Math.hypot(b.x - e.x, b.y - e.y) < HIT_RADIUS) {
+        b.hits.add(e.id);
+        e.dead = true;
+        state.chain += 1;
+        const cfg = ENEMY_CFG[e.kind];
+        const pts = cfg.score * state.chain;
+        addScore(pts);
+        addPopup(e.x, e.y - 0.22, '+' + pts, PALETTE.playerHi);
+        explode(e.x, e.y, cfg.color, 14);
+        addRing(e.x, e.y, 0.25, 0.9, 0.3, cfg.color);
+        state.shake = Math.max(state.shake, 0.08);
+      }
+    }
+
+    // 接住自己的子弹：至少反弹过一次，而且必须正在飞向坦克，
+    // 避免刚出膛、或者坦克追着子弹跑时被误判成“接住”。
+    if (b.age > 0.16 && b.bounces >= 1 && Math.hypot(b.x - state.player.x, b.y - state.player.y) < CATCH_RADIUS) {
+      const towardPlayer = (state.player.x - b.x) * b.vx + (state.player.y - b.y) * b.vy;
+      if (towardPlayer > 0) {
+        state.ownBullet = null;
+        state.reload = 0.18;
+        state.chain = 0;
+        addRing(state.player.x, state.player.y, 0.35, 0.95, 0.3, PALETTE.player);
+        addSparks(state.player.x, state.player.y, PALETTE.playerHi, 8, 2.0);
+        return;
+      }
+    }
+  }
+
+  // ---------- 敌人 ----------
+  function feasibleDir(t, dir, dist) {
+    const d = DIR[dir];
+    return !tankBlocked(t, t.x + d.x * dist, t.y + d.y * dist);
+  }
+
+  function chooseEnemyDir(e) {
+    const opts = DIR_LIST.filter((d) => feasibleDir(e, d, 0.18));
+    if (!opts.length) {
+      e.dir = 'down';
+      e.turnTimer = 0.4;
+      return;
+    }
+    let pick = null;
+    const dx = state.player.x - e.x;
+    const dy = state.player.y - e.y;
+    if (Math.random() < 0.72) {
+      const horizontal = Math.abs(dx) >= Math.abs(dy);
+      const pref = horizontal ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up');
+      const alt = horizontal ? (dy >= 0 ? 'down' : 'up') : (dx >= 0 ? 'right' : 'left');
+      if (opts.includes(pref)) pick = pref;
+      else if (opts.includes(alt) && Math.random() < 0.65) pick = alt;
+    }
+    if (!pick) {
+      if (opts.includes(e.dir) && Math.random() < 0.45) pick = e.dir;
+      else pick = opts[Math.floor(Math.random() * opts.length)];
+    }
+    e.dir = pick;
+    e.turnTimer = rand(0.55, 1.45);
+  }
+
+  function wrapAngle(a) {
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+
+  function enemyFire(e) {
+    const ax = Math.cos(e.aim);
+    const ay = Math.sin(e.aim);
+    state.enemyBullets.push({
+      x: e.x + ax * 0.45,
+      y: e.y + ay * 0.45,
+      vx: ax * ENEMY_BULLET_SPEED,
+      vy: ay * ENEMY_BULLET_SPEED
+    });
+    addSparks(e.x + ax * 0.45, e.y + ay * 0.45, '#ff8d7a', 3, 0.9);
+  }
+
+  function updateEnemies(dt) {
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      if (e.shield > 0) e.shield = Math.max(0, e.shield - dt);
+      const cfg = ENEMY_CFG[e.kind];
+
+      // 炮塔独立瞄准玩家
+      const target = Math.atan2(state.player.y - e.y, state.player.x - e.x);
+      const diff = wrapAngle(target - e.aim);
+      const maxTurn = cfg.aimRate * dt;
+      if (Math.abs(diff) <= maxTurn) e.aim = target;
+      else e.aim += Math.sign(diff) * maxTurn;
+
+      e.turnTimer -= dt;
+      if (e.turnTimer <= 0) chooseEnemyDir(e);
+
+      const d = DIR[e.dir];
+      const ok = moveTank(e, d.x * e.speed * dt, d.y * e.speed * dt);
+      if (!ok) {
+        e.turnTimer = Math.min(e.turnTimer, 0);
+      }
+
+      e.fireTimer -= dt;
+      if (e.fireTimer <= 0) {
+        const aimErr = Math.abs(wrapAngle(target - e.aim));
+        if (e.shield <= 0.1 && aimErr < 0.16) {
+          e.fireTimer = rand(cfg.fireMin, cfg.fireMax);
+          enemyFire(e);
+        } else {
+          e.fireTimer = 0.12;
+        }
+      }
+    }
+  }
+
+  function updateEnemyBullets(dt) {
+    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+      const b = state.enemyBullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (blockedBox(b.x, b.y, BULLET_R)) {
+        addSparks(b.x, b.y, '#e37a6b', 4, 1.2);
+        state.enemyBullets.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(b.x - state.player.x, b.y - state.player.y) < ENEMY_HIT_RADIUS) {
+        state.enemyBullets.splice(i, 1);
+        if (state.player.invuln <= 0) {
+          addSparks(b.x, b.y, PALETTE.playerHi, 4, 1.2);
+          hitPlayer();
+          return;
+        }
+        addSparks(b.x, b.y, PALETTE.player, 4, 1.2);
+      }
+    }
+  }
+
+  // ---------- 受击 ----------
+  function hitPlayer() {
+    if (state.player.invuln > 0 || state.mode !== 'playing') return;
+    state.lives -= 1;
+    state.flash = 1;
+    state.shake = Math.max(state.shake, 0.2);
+    explode(state.player.x, state.player.y, PALETTE.player, 18);
+
+    if (state.lives <= 0) {
+      state.lives = 0;
+      state.player.dead = true;
+      state.mode = 'dying';
+      state.deathTimer = 0.7;
+      state.ownBullet = null;
+      state.chain = 0;
+      state.reload = 0;
+      state.enemyBullets = [];
+      releaseInput();
+      updateHud();
+      return;
+    }
+
+    state.player.x = PLAYER_SPAWN.x;
+    state.player.y = PLAYER_SPAWN.y;
+    state.player.aim = -Math.PI / 2;
+    state.player.invuln = 1.6;
+    state.ownBullet = null;
+    state.reload = 1.0;
+    state.chain = 0;
+    state.enemyBullets = [];
+    addRing(state.player.x, state.player.y, 0.3, 1.05, 0.4, PALETTE.player);
+    updateHud();
+  }
+
+  function updatePlayer(dt) {
+    const p = state.player;
+    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+    const mv = state.pointerVec || state.keyVec;
+    if (mv) {
+      p.aim = Math.atan2(mv.y, mv.x);
+      moveTank(p, mv.x * PLAYER_SPEED * dt, mv.y * PLAYER_SPEED * dt);
+    }
+  }
+
+  // ---------- 特效 ----------
+  function addSparks(x, y, color, count, speed) {
+    const s = speed || 1.6;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU;
+      const v = s * (0.35 + Math.random());
+      state.particles.push({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: rand(0.25, 0.5),
+        maxLife: 0.5,
+        size: rand(0.035, 0.075),
+        color
+      });
+    }
+  }
+  function explode(x, y, color, count) {
+    addSparks(x, y, color, count, 2.4);
+    addSparks(x, y, PALETTE.playerHi, Math.ceil(count / 3), 1.5);
+  }
+  function addRing(x, y, r, rMax, life, color) {
+    state.rings.push({ x, y, r, rMax, life, maxLife: life, color });
+  }
+  function addPopup(x, y, text, color) {
+    state.popups.push({ x, y, text, life: 0.75, maxLife: 0.75, color });
+  }
+
+  function updateEffects(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= (1 - 1.8 * dt);
+      p.vy *= (1 - 1.8 * dt);
+    }
+    for (let i = state.rings.length - 1; i >= 0; i--) {
+      const r = state.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) state.rings.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.popups.splice(i, 1);
+        continue;
+      }
+      p.y -= 0.65 * dt;
+    }
+    state.shake = Math.max(0, state.shake - dt * 0.5);
+    state.flash = Math.max(0, state.flash - dt * 3.2);
+    state.mapFlash = Math.max(0, state.mapFlash - dt * 2.2);
+  }
+
+  // ---------- 主更新 ----------
+  function updateGame(dt) {
+    state.time += dt;
+    updatePlayer(dt);
+    updateOwnBullet(dt);
+
+    if (state.enemies.some((e) => e.dead)) {
+      state.enemies = state.enemies.filter((e) => !e.dead);
+    }
+
+    updateEnemies(dt);
+    updateEnemyBullets(dt);
+    if (state.mode !== 'playing') return;
+
+    updateWaves(dt);
+    checkWaveClear();
+    maybeChangeMap();
+    updateHud();
+  }
+
+  // ---------- HUD / 界面 ----------
+  const hudCache = {
+    score: -1, lives: -1, wave: -1, ammo: null, best: -1,
+    mapName: null, mapNext: -1, mapPct: -1,
+    fireLabel: null, fireReady: null, fireAuto: null
+  };
+
+  function updateHud() {
+    const s = state.score | 0;
+    if (hudCache.score !== s) {
+      scoreEl.textContent = fmt(s);
+      hudCache.score = s;
+    }
+    if (hudCache.lives !== state.lives) {
+      let html = '';
+      for (let i = 0; i < 3; i++) {
+        html += '<i class="' + (i < state.lives ? '' : 'off') + '"></i>';
+      }
+      livesEl.innerHTML = html;
+      hudCache.lives = state.lives;
+    }
+    if (hudCache.wave !== state.wave) {
+      waveEl.textContent = String(state.wave);
+      hudCache.wave = state.wave;
+    }
+
+    let ammo = '—';
+    if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'dying') {
+      if (state.ownBullet) ammo = state.ownBullet.bounces + '/' + MAX_BOUNCES;
+      else if (state.reload > 0.02) ammo = '装填';
+      else ammo = '待发';
+    } else if (state.mode === 'gameover') {
+      ammo = '—';
+    }
+    if (hudCache.ammo !== ammo) {
+      ammoEl.textContent = ammo;
+      hudCache.ammo = ammo;
+    }
+    if (hudCache.best !== state.best) {
+      menuBestEl.textContent = fmt(state.best);
+      hudCache.best = state.best;
+    }
+    const mapDef = MAPS[state.mapIndex] || MAPS[0];
+    if (hudCache.mapName !== mapDef.name) {
+      mapNameEl.textContent = mapDef.name;
+      hudCache.mapName = mapDef.name;
+    }
+    const remaining = MAP_THRESHOLD - (state.score % MAP_THRESHOLD);
+    if (hudCache.mapNext !== remaining) {
+      mapNextEl.textContent = '距换图 ' + remaining;
+      hudCache.mapNext = remaining;
+    }
+    const pct = ((state.score % MAP_THRESHOLD) / MAP_THRESHOLD) * 100;
+    if (hudCache.mapPct !== pct) {
+      mapFillEl.style.width = pct.toFixed(1) + '%';
+      hudCache.mapPct = pct;
+    }
+    const fireLabel = state.autoFire ? '自动' : '开火';
+    if (hudCache.fireLabel !== fireLabel) {
+      fireBtnEl.textContent = fireLabel;
+      hudCache.fireLabel = fireLabel;
+    }
+    const fireReady = !state.autoFire && state.mode === 'playing' && !state.ownBullet && state.reload <= 0.02;
+    if (hudCache.fireReady !== fireReady) {
+      fireBtnEl.classList.toggle('ready', fireReady);
+      hudCache.fireReady = fireReady;
+    }
+    if (hudCache.fireAuto !== state.autoFire) {
+      fireBtnEl.classList.toggle('auto', state.autoFire);
+      fireBtnEl.setAttribute('aria-label', state.autoFire ? '自动开火已开启' : '开火');
+      hudCache.fireAuto = state.autoFire;
+    }
+  }
+
+  function showOverlay(el) {
+    [menuOverlay, pauseOverlay, overOverlay].forEach((o) => {
+      o.classList.toggle('show', o === el);
+    });
+  }
+  function hideOverlays() {
+    [menuOverlay, pauseOverlay, overOverlay].forEach((o) => o.classList.remove('show'));
+  }
+
+  let bannerTimer = 0;
+  function showBanner(text, tone) {
+    bannerEl.textContent = text;
+    bannerEl.dataset.tone = tone || '';
+    bannerEl.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 1300);
+  }
+
+  // ---------- 状态切换 ----------
+  function attract() {
+    state.mode = 'menu';
+    releaseInput();
+    state.score = 0;
+    state.lives = 3;
+    state.wave = 1;
+    state.time = 0;
+    state.reload = 0;
+    state.chain = 0;
+    state.interWave = 0;
+    state.spawnQueue = [];
+    state.spawnTimer = 0;
+    state.deathTimer = 0;
+    state.mapTier = 0;
+    state.mapFlash = 0;
+    state.shake = 0;
+    state.flash = 0;
+    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0, dead: false };
+    state.enemies = [
+      { id: -1, kind: 'normal', x: 3.5, y: 2.5, dir: 'down', aim: Math.PI / 2, speed: 0, fireTimer: 9, turnTimer: 9, shield: 0, dead: false },
+      { id: -2, kind: 'fast', x: 11.5, y: 2.5, dir: 'down', aim: Math.PI / 2, speed: 0, fireTimer: 9, turnTimer: 9, shield: 0, dead: false }
+    ];
+    state.ownBullet = null;
+    state.enemyBullets = [];
+    state.particles = [];
+    state.rings = [];
+    state.popups = [];
+    loadMap(0, false);
+    hudCache.score = -1;
+    hudCache.lives = -1;
+    hudCache.wave = -1;
+    hudCache.ammo = null;
+    clearTimeout(bannerTimer);
+    bannerEl.classList.remove('show');
+    showOverlay(menuOverlay);
+    updateHud();
+  }
+
+  function startGame() {
+    releaseInput();
+    state.mode = 'playing';
+    state.score = 0;
+    state.lives = 3;
+    state.wave = 1;
+    state.bestAtStart = state.best;
+    state.newRecord = false;
+    state.time = 0;
+    state.reload = 0.55;
+    state.chain = 0;
+    state.interWave = 0;
+    state.spawnQueue = makeQueue(1);
+    state.spawnTimer = 0.75;
+    state.deathTimer = 0;
+    state.mapTier = 0;
+    state.mapFlash = 0;
+    state.shake = 0;
+    state.flash = 0;
+    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0.9, dead: false };
+    state.enemies = [];
+    state.ownBullet = null;
+    state.enemyBullets = [];
+    state.particles = [];
+    state.rings = [];
+    state.popups = [];
+    loadMap(0, false);
+    hudCache.score = -1;
+    hudCache.lives = -1;
+    hudCache.wave = -1;
+    hudCache.ammo = null;
+    hideOverlays();
+    updateHud();
+    showBanner('第 1 波');
+    last = performance.now();
+  }
+
+  function pauseGame() {
+    if (state.mode !== 'playing') return;
+    state.mode = 'paused';
+    releaseInput();
+    showOverlay(pauseOverlay);
+    updateHud();
+  }
+
+  function resumeGame() {
+    if (state.mode !== 'paused') return;
+    hideOverlays();
+    state.mode = 'playing';
+    last = performance.now();
+  }
+
+  function finishGameOver() {
+    state.mode = 'gameover';
+    state.newRecord = state.score > state.bestAtStart;
+    flushBest();
+    overScoreEl.textContent = fmt(state.score);
+    overBestEl.textContent = fmt(state.best);
+    overWaveEl.textContent = '到达第 ' + state.wave + ' 波';
+    overNewEl.classList.toggle('show', state.newRecord);
+    showOverlay(overOverlay);
+    updateHud();
+  }
+
+  // ---------- 输入 ----------
+  let stick = null;
+  const keysDown = new Map();
+  const KEY_VEC = {
+    arrowup: { x: 0, y: -1 }, arrowdown: { x: 0, y: 1 },
+    arrowleft: { x: -1, y: 0 }, arrowright: { x: 1, y: 0 },
+    w: { x: 0, y: -1 }, s: { x: 0, y: 1 }, a: { x: -1, y: 0 }, d: { x: 1, y: 0 }
+  };
+
+  function recomputeKeyVec() {
+    let x = 0;
+    let y = 0;
+    for (const v of keysDown.values()) {
+      x += v.x;
+      y += v.y;
+    }
+    const len = Math.hypot(x, y);
+    state.keyVec = len > 0 ? { x: x / len, y: y / len } : null;
+  }
+
+  function endStick() {
+    if (stick) {
+      try { stick.target.releasePointerCapture(stick.id); } catch (e) { /* 忽略 */ }
+      stick = null;
+    }
+    state.pointerVec = null;
+    controlZone.classList.remove('active');
+    stickKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  function releaseInput() {
+    endStick();
+    keysDown.clear();
+    state.keyVec = null;
+    state.pointerVec = null;
+  }
+
+  function bindInput() {
+    controlZone.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'playing' || stick) return;
+      e.preventDefault();
+      const rect = controlZone.getBoundingClientRect();
+      stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, target: controlZone };
+      try { controlZone.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      stickBase.style.left = (e.clientX - rect.left) + 'px';
+      stickBase.style.top = (e.clientY - rect.top) + 'px';
+      stickKnob.style.transform = 'translate(0px, 0px)';
+      controlZone.classList.add('active');
+      state.pointerVec = null;
+    }, { passive: false });
+
+    controlZone.addEventListener('pointermove', (e) => {
+      if (!stick || e.pointerId !== stick.id) return;
+      e.preventDefault();
+      const dx = e.clientX - stick.ox;
+      const dy = e.clientY - stick.oy;
+      const dist = Math.hypot(dx, dy);
+      const max = 34;
+      const kx = dist > max ? (dx / dist) * max : dx;
+      const ky = dist > max ? (dy / dist) * max : dy;
+      stickKnob.style.transform = 'translate(' + kx.toFixed(1) + 'px, ' + ky.toFixed(1) + 'px)';
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) {
+        state.pointerVec = null;
+      } else {
+        state.pointerVec = { x: dx / dist, y: dy / dist };
+      }
+    }, { passive: false });
+
+    const stop = (e) => {
+      if (stick && e.pointerId === stick.id) {
+        endStick();
+      }
+    };
+    controlZone.addEventListener('pointerup', stop);
+    controlZone.addEventListener('pointercancel', stop);
+    controlZone.addEventListener('lostpointercapture', stop);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key.toLowerCase() === 'j') {
+        if (state.mode === 'playing') {
+          e.preventDefault();
+          if (!e.repeat) requestFire();
+        }
+        return;
+      }
+      const vec = KEY_VEC[e.key.toLowerCase()];
+      if (!vec) return;
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      keysDown.set(e.code, vec);
+      recomputeKeyVec();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const vec = KEY_VEC[e.key.toLowerCase()];
+      if (!vec) return;
+      if (state.mode === 'playing') e.preventDefault();
+      keysDown.delete(e.code);
+      recomputeKeyVec();
+    });
+
+    window.addEventListener('blur', () => {
+      keysDown.clear();
+      recomputeKeyVec();
+    });
+  }
+
+  // ---------- 渲染 ----------
+  function rrect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+
+  function drawTile(cx, cy, isBorder) {
+    const x = cx;
+    const y = cy;
+    if (isBorder) {
+      ctx.fillStyle = PALETTE.wallBorder;
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.055)';
+      ctx.fillRect(x, y, 1, 0.11);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x, y + 0.88, 1, 0.12);
+    } else {
+      ctx.fillStyle = PALETTE.wallBlock;
+      rrect(x + 0.045, y + 0.045, 0.91, 0.91, 0.14);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      rrect(x + 0.09, y + 0.09, 0.82, 0.17, 0.07);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+      ctx.lineWidth = 0.028;
+      rrect(x + 0.045, y + 0.045, 0.91, 0.91, 0.14);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(190,210,225,0.28)';
+      for (const [ox, oy] of [[0.21, 0.21], [0.79, 0.21], [0.21, 0.79], [0.79, 0.79]]) {
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, 0.035, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawField() {
+    const g = ctx.createLinearGradient(0, 0, GRID, GRID);
+    g.addColorStop(0, PALETTE.floor0);
+    g.addColorStop(1, PALETTE.floor1);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, GRID, GRID);
+
+    // 地面网格
+    ctx.strokeStyle = 'rgba(150, 180, 200, 0.045)';
+    ctx.lineWidth = 0.02;
+    for (let i = 1; i < GRID; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, GRID);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(GRID, i);
+      ctx.stroke();
+    }
+
+    // 外框墙
+    for (let i = 0; i < GRID; i++) {
+      drawTile(i, 0, true);
+      drawTile(i, GRID - 1, true);
+    }
+    for (let j = 1; j < GRID - 1; j++) {
+      drawTile(0, j, true);
+      drawTile(GRID - 1, j, true);
+    }
+
+    // 内部钢块
+    for (const key of BLOCKS) {
+      const [cx, cy] = key.split(',').map(Number);
+      drawTile(cx, cy, false);
+    }
+
+    // 出生点小标记
+    ctx.fillStyle = 'rgba(255, 154, 134, 0.12)';
+    for (const [sx, sy] of SPAWNS) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 0.3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(230, 180, 92, 0.08)';
+    ctx.beginPath();
+    ctx.arc(PLAYER_SPAWN.x, PLAYER_SPAWN.y, 0.34, 0, TAU);
+    ctx.fill();
+  }
+
+  function drawTank(t) {
+    const isPlayer = t === state.player;
+    if (isPlayer && t.dead) return;
+    const cfg = isPlayer ? null : ENEMY_CFG[t.kind];
+    const color = isPlayer ? PALETTE.player : cfg.color;
+    const bodyRot = isPlayer ? t.aim + Math.PI / 2 : DIR[t.dir].a;
+    const turretRot = t.aim + Math.PI / 2;
+
+    let alpha = 1;
+    if (isPlayer && t.invuln > 0) {
+      alpha = 0.55 + 0.45 * Math.abs(Math.sin(state.time * 22));
+    } else if (!isPlayer && t.shield > 0) {
+      alpha = 0.4 + 0.6 * Math.abs(Math.sin(state.time * 24 + t.id));
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(t.x, t.y);
+
+    // 车身：按移动方向旋转（敌人保持四向车身）
+    ctx.save();
+    ctx.rotate(bodyRot);
+    ctx.scale(1.08, 1.08);
+
+    // 车底阴影
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    rrect(-0.36, -0.38, 0.72, 0.8, 0.14);
+    ctx.fill();
+
+    // 履带
+    ctx.fillStyle = '#0a0f13';
+    rrect(-0.39, -0.36, 0.15, 0.72, 0.07);
+    ctx.fill();
+    rrect(0.24, -0.36, 0.15, 0.72, 0.07);
+    ctx.fill();
+
+    // 履带纹
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    for (let i = 0; i < 3; i++) {
+      ctx.fillRect(-0.375, -0.28 + i * 0.22, 0.12, 0.055);
+      ctx.fillRect(0.255, -0.28 + i * 0.22, 0.12, 0.055);
+    }
+
+    // 车身
+    ctx.fillStyle = color;
+    rrect(-0.28, -0.31, 0.56, 0.62, 0.13);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 0.025;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    rrect(-0.23, -0.27, 0.46, 0.17, 0.08);
+    ctx.fill();
+
+    if (!isPlayer && t.kind === 'fast') {
+      // 快车标记
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-0.13, 0.12 + i * 0.11);
+        ctx.lineTo(0, 0.05 + i * 0.11);
+        ctx.lineTo(0.13, 0.12 + i * 0.11);
+        ctx.lineTo(0.13, 0.16 + i * 0.11);
+        ctx.lineTo(0, 0.09 + i * 0.11);
+        ctx.lineTo(-0.13, 0.16 + i * 0.11);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 炮塔：独立旋转，跟随瞄准方向
+    ctx.save();
+    ctx.rotate(turretRot);
+    ctx.scale(1.08, 1.08);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.17, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath();
+    ctx.arc(-0.05, -0.05, 0.055, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = color;
+    rrect(-0.055, -0.57, 0.11, 0.44, 0.05);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    rrect(-0.04, -0.585, 0.08, 0.08, 0.02);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+
+    // 无敌 / 出生保护圈
+    if (isPlayer && t.invuln > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(230, 180, 92, 0.55)';
+      ctx.lineWidth = 0.04;
+      ctx.setLineDash([0.14, 0.1]);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 0.56, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawGlow(x, y, r, color, core) {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.18;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 2.7, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(x - 0.02, y - 0.02, r * 0.42, 0, TAU);
+    ctx.fill();
+  }
+
+  function drawBullets() {
+    const b = state.ownBullet;
+    if (b) {
+      if (b.trail.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < b.trail.length; i++) {
+          const a = i / b.trail.length;
+          ctx.strokeStyle = 'rgba(255, 214, 142, ' + (a * 0.3).toFixed(3) + ')';
+          ctx.lineWidth = 0.05 + a * 0.05;
+          ctx.beginPath();
+          ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
+          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255, 214, 142, 0.32)';
+        ctx.lineWidth = 0.08;
+        ctx.beginPath();
+        ctx.moveTo(b.trail[b.trail.length - 1].x, b.trail[b.trail.length - 1].y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawGlow(b.x, b.y, 0.13, PALETTE.playerHi, '#fff6df');
+    }
+    for (const e of state.enemyBullets) {
+      drawGlow(e.x, e.y, 0.12, PALETTE.enemyHi, '#ffe3da');
+    }
+  }
+
+  function drawEffects() {
+    for (const r of state.rings) {
+      const p = 1 - r.life / r.maxLife;
+      const cur = r.r + (r.rMax - r.r) * p;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.75;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 0.045;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, cur, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const p of state.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.font = '700 0.46px ui-monospace, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    if (!canvas.width || !canvas.height) return;
+    const S = state.scale;
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.clearRect(0, 0, GRID, GRID);
+
+    ctx.fillStyle = PALETTE.floor1;
+    ctx.fillRect(0, 0, GRID, GRID);
+
+    ctx.save();
+    if (state.mode !== 'paused' && state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+    drawField();
+
+    for (const e of state.enemies) {
+      if (!e.dead) drawTank(e);
+    }
+    drawTank(state.player);
+    drawBullets();
+    drawEffects();
+    ctx.restore();
+
+    if (state.flash > 0.001) {
+      ctx.fillStyle = 'rgba(224, 85, 85, ' + (state.flash * 0.28).toFixed(3) + ')';
+      ctx.fillRect(0, 0, GRID, GRID);
+    }
+    if (state.mapFlash > 0.001) {
+      ctx.fillStyle = 'rgba(230, 180, 92, ' + (state.mapFlash * 0.16).toFixed(3) + ')';
+      ctx.fillRect(0, 0, GRID, GRID);
+    }
+  }
+
+  // ---------- 尺寸 / 循环 ----------
+  function resize() {
+    const cs = getComputedStyle(stage);
+    const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const size = Math.floor(Math.max(0, Math.min(availW, availH)));
+    if (size <= 0) return;
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const px = Math.max(1, Math.round(size * dpr));
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    }
+    state.scale = px / GRID;
+    render();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05);
+    last = now;
+
+    if (state.mode === 'playing') {
+      updateGame(dt);
+      updateEffects(dt);
+      updateHud();
+    } else if (state.mode === 'dying') {
+      updateEffects(dt);
+      state.deathTimer -= dt;
+      render();
+      if (state.deathTimer <= 0) finishGameOver();
+      requestAnimationFrame(frame);
+      return;
+    } else if (state.mode === 'gameover') {
+      updateEffects(dt);
+    }
+
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 绑定按钮 / 生命周期 ----------
+  function updateAutoLabel() {
+    const b = $('autoBtn');
+    if (b) b.textContent = '自动开火：' + (state.autoFire ? '开' : '关');
+  }
+
+  function toggleAutoFire() {
+    state.autoFire = !state.autoFire;
+    saveAutoFire();
+    updateAutoLabel();
+    updateHud();
+  }
+
+  function bindUi() {
+    $('startBtn').addEventListener('click', startGame);
+    $('pauseBtn').addEventListener('click', pauseGame);
+    $('resumeBtn').addEventListener('click', resumeGame);
+    $('autoBtn').addEventListener('click', toggleAutoFire);
+    $('restartPauseBtn').addEventListener('click', startGame);
+    $('menuPauseBtn').addEventListener('click', attract);
+    $('againBtn').addEventListener('click', startGame);
+    $('menuOverBtn').addEventListener('click', attract);
+    fireBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      requestFire();
+    });
+    fireBtnEl.addEventListener('click', () => requestFire());
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (state.mode === 'playing') pauseGame();
+        flushBest();
+      }
+    });
+    window.addEventListener('pagehide', flushBest);
+    window.addEventListener('blur', flushBest);
+  }
+
+  function init() {
+    bindInput();
+    bindUi();
+    updateAutoLabel();
+    attract();
+    resize();
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => resize());
+      ro.observe(stage);
+    }
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+    // 供 Android WebView 调用的暂停钩子
+    window.__nativePause = function () {
+      if (state.mode === 'playing') pauseGame();
+    };
+    window.__nativeResume = function () { /* 回来时保持暂停，由玩家点“继续” */ };
+
+    requestAnimationFrame(frame);
+  }
+
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  init();
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
