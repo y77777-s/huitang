@@ -26,6 +26,7 @@
     --enemy-hi: #ff9a86;
     --danger: #e05555;
     --good: #7fbd90;
+    --shield: #8fd8ff;
     --line: rgba(255, 255, 255, 0.07);
     --line-2: rgba(255, 255, 255, 0.13);
     --mono: ui-monospace, "SFMono-Regular", "Roboto Mono", "Cascadia Mono", Menlo, monospace;
@@ -102,6 +103,15 @@
     box-shadow: 0 0 8px rgba(221, 106, 93, 0.45);
   }
   .hud .lives i.off { background: transparent; box-shadow: none; border: 1px solid #3c4852; }
+  .hud .shield .value {
+    color: var(--shield);
+    font-size: 15px;
+    min-width: 30px;
+  }
+  .hud .shield .value.ready {
+    color: #e5f7ff;
+    text-shadow: 0 0 10px rgba(143, 216, 255, 0.55);
+  }
   .hud .pause-btn {
     margin-left: auto;
     width: 54px;
@@ -592,6 +602,7 @@
   <header class="hud">
     <div class="stat score"><span class="label">分数</span><span class="value" id="score">0</span></div>
     <div class="stat lives"><span class="label">命</span><span class="value" id="lives"></span></div>
+    <div class="stat shield"><span class="label">护盾</span><span class="value" id="shield">0/3</span></div>
     <div class="stat wave"><span class="label">波次</span><span class="value" id="wave">1</span></div>
     <div class="stat ammo"><span class="label">跳弹</span><span class="value" id="ammo">—</span></div>
     <button class="pause-btn" id="pauseBtn" type="button" aria-label="暂停">暂停</button>
@@ -631,6 +642,7 @@
         <li><span class="n">01</span><div><b>自由操控</b><small>拖动摇杆，坦克 360° 移动；炮口跟着指向。</small></div></li>
         <li><span class="n">02</span><div><b>子弹会弹</b><small>撞墙反弹、穿透敌人；至少反弹一次后才能接住。</small></div></li>
         <li><span class="n">03</span><div><b>接住再打</b><small>子弹回到坦克后，点右下角「开火」再打一发。</small></div></li>
+        <li><span class="n">04</span><div><b>护盾与回血</b><small>接住 3 次弹获得 1 层护盾，可挡 1 发敌弹且不叠加；换图时生命未满回复 1 格。</small></div></li>
       </ol>
     </div>
   </div>
@@ -682,6 +694,7 @@
   const stage = $('stage');
   const scoreEl = $('score');
   const livesEl = $('lives');
+  const shieldEl = $('shield');
   const waveEl = $('wave');
   const ammoEl = $('ammo');
   const bannerEl = $('banner');
@@ -715,6 +728,8 @@
   const MAX_BOUNCES = 10;
   const MAX_ALIVE = 6;
   const MAP_THRESHOLD = 2000;
+  const MAX_LIVES = 3;
+  const CATCH_CHARGE_NEEDED = 3;
   const SPRING_BOOST = 1.16;
   const MAX_OWN_SPEED_MULT = 1.75;
   const STUN_TIME = 1.0;
@@ -817,6 +832,8 @@
     glass: '#b7ecff',
     portal: '#c79bff',
     bell: '#f2c76e',
+    shield: '#8fd8ff',
+    heal: '#8fe0aa',
     text: '#edf1f4'
   };
 
@@ -1052,9 +1069,19 @@
       }
     }
 
+    let healedLife = false;
+    if (state.lives > 0 && state.lives < MAX_LIVES) {
+      state.lives += 1;
+      healedLife = true;
+    }
+
     state.mapFlash = 1;
     addRing(state.player.x, state.player.y, 0.3, 1.15, 0.45, PALETTE.player);
-    showBanner((state.mapTier * MAP_THRESHOLD) + ' 分 · 场地更换：' + mapLabel(def));
+    if (healedLife) {
+      addRing(state.player.x, state.player.y, 0.34, 1.05, 0.42, PALETTE.heal);
+      addPopup(state.player.x, state.player.y - 0.38, '+1 命', PALETTE.heal);
+    }
+    showBanner((state.mapTier * MAP_THRESHOLD) + ' 分 · 场地更换：' + mapLabel(def) + (healedLife ? ' · +1 命' : ''), healedLife ? 'good' : '');
     updateHud();
   }
 
@@ -1320,6 +1347,18 @@
         state.chain = 0;
         addRing(state.player.x, state.player.y, 0.35, 0.95, 0.3, PALETTE.player);
         addSparks(state.player.x, state.player.y, PALETTE.playerHi, 8, 2.0);
+        const p = state.player;
+        if (p.shield <= 0) {
+          p.shieldCharge = (p.shieldCharge || 0) + 1;
+          if (p.shieldCharge >= CATCH_CHARGE_NEEDED) {
+            p.shieldCharge = 0;
+            p.shield = 1;
+            addRing(p.x, p.y, 0.32, 1.0, 0.4, PALETTE.shield);
+            addSparks(p.x, p.y, PALETTE.shield, 12, 2.2);
+            addPopup(p.x, p.y - 0.38, '护盾就绪', PALETTE.shield);
+            state.shake = Math.max(state.shake, 0.05);
+          }
+        }
         return;
       }
     }
@@ -1424,6 +1463,10 @@
       if (Math.hypot(b.x - state.player.x, b.y - state.player.y) < ENEMY_HIT_RADIUS) {
         state.enemyBullets.splice(i, 1);
         if (state.player.invuln <= 0) {
+          if (state.player.shield > 0) {
+            absorbShield(b.x, b.y);
+            return;
+          }
           addSparks(b.x, b.y, PALETTE.playerHi, 4, 1.2);
           hitPlayer();
           return;
@@ -1434,8 +1477,23 @@
   }
 
   // ---------- 受击 ----------
+  function absorbShield(x, y) {
+    const p = state.player;
+    if (!p || p.shield <= 0) return false;
+    p.shield = 0;
+    state.flash = Math.max(state.flash, 0.25);
+    state.shake = Math.max(state.shake, 0.12);
+    addRing(p.x, p.y, 0.3, 1.15, 0.4, PALETTE.shield);
+    addSparks(x, y, PALETTE.shield, 12, 2.4);
+    addPopup(p.x, p.y - 0.38, '护盾抵挡', PALETTE.shield);
+    updateHud();
+    return true;
+  }
+
   function hitPlayer() {
     if (state.player.invuln > 0 || state.mode !== 'playing') return;
+    state.player.shield = 0;
+    state.player.shieldCharge = 0;
     state.lives -= 1;
     state.flash = 1;
     state.shake = Math.max(state.shake, 0.2);
@@ -1559,7 +1617,7 @@
 
   // ---------- HUD / 界面 ----------
   const hudCache = {
-    score: -1, lives: -1, wave: -1, ammo: null, best: -1,
+    score: -1, lives: -1, shield: null, wave: -1, ammo: null, best: -1,
     mapName: null, mapNext: -1, mapPct: -1,
     fireLabel: null, fireReady: null, fireAuto: null
   };
@@ -1572,11 +1630,19 @@
     }
     if (hudCache.lives !== state.lives) {
       let html = '';
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < MAX_LIVES; i++) {
         html += '<i class="' + (i < state.lives ? '' : 'off') + '"></i>';
       }
       livesEl.innerHTML = html;
       hudCache.lives = state.lives;
+    }
+    const p = state.player;
+    const shieldReady = !!(p && p.shield > 0);
+    const shieldText = shieldReady ? '就绪' : (((p && p.shieldCharge) || 0) + '/' + CATCH_CHARGE_NEEDED);
+    if (hudCache.shield !== shieldText) {
+      shieldEl.textContent = shieldText;
+      shieldEl.classList.toggle('ready', shieldReady);
+      hudCache.shield = shieldText;
     }
     if (hudCache.wave !== state.wave) {
       waveEl.textContent = String(state.wave);
@@ -1668,7 +1734,7 @@
     state.mapFlash = 0;
     state.shake = 0;
     state.flash = 0;
-    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0, dead: false };
+    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0, dead: false, shield: 0, shieldCharge: 0 };
     state.enemies = [
       { id: -1, kind: 'normal', x: 3.5, y: 2.5, dir: 'down', aim: Math.PI / 2, speed: 0, fireTimer: 9, turnTimer: 9, stun: 0, shield: 0, dead: false },
       { id: -2, kind: 'fast', x: 11.5, y: 2.5, dir: 'down', aim: Math.PI / 2, speed: 0, fireTimer: 9, turnTimer: 9, stun: 0, shield: 0, dead: false }
@@ -1681,6 +1747,7 @@
     loadMap(0, false);
     hudCache.score = -1;
     hudCache.lives = -1;
+    hudCache.shield = null;
     hudCache.wave = -1;
     hudCache.ammo = null;
     clearTimeout(bannerTimer);
@@ -1708,7 +1775,7 @@
     state.mapFlash = 0;
     state.shake = 0;
     state.flash = 0;
-    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0.9, dead: false };
+    state.player = { x: PLAYER_SPAWN.x, y: PLAYER_SPAWN.y, aim: -Math.PI / 2, invuln: 0.9, dead: false, shield: 0, shieldCharge: 0 };
     state.enemies = [];
     state.ownBullet = null;
     state.enemyBullets = [];
@@ -1718,6 +1785,7 @@
     loadMap(0, false);
     hudCache.score = -1;
     hudCache.lives = -1;
+    hudCache.shield = null;
     hudCache.wave = -1;
     hudCache.ammo = null;
     hideOverlays();
@@ -2161,6 +2229,20 @@
       ctx.setLineDash([0.14, 0.1]);
       ctx.beginPath();
       ctx.arc(t.x, t.y, 0.56, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (isPlayer && t.shield > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(143, 216, 255, 0.9)';
+      ctx.lineWidth = 0.05;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 0.58, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(143, 216, 255, 0.3)';
+      ctx.lineWidth = 0.03;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 0.67, 0, TAU);
       ctx.stroke();
       ctx.restore();
     }
