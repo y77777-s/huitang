@@ -1,4 +1,4 @@
-const CACHE = 'huitang-web-v1';
+const CACHE = 'huitang-web-v2';
 const ASSETS = [
   './',
   './index.html',
